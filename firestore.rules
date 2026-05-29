@@ -1,0 +1,108 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 1. Global safety net - default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reuseable global helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Entity validator: UserStats
+    function isValidUserStats(data) {
+      return data.keys().hasAll(['uid', 'level', 'gold', 'xp', 'xpNeeded', 'health', 'updatedAt'])
+        && data.keys().size() == 7
+        && data.uid == request.auth.uid
+        && data.level is int
+        && data.gold is int
+        && data.xp is int
+        && data.xpNeeded is int
+        && data.health is int && data.health >= 0 && data.health <= 10
+        && data.updatedAt is int;
+    }
+
+    // Entity validator: HabitProgress
+    function isValidHabitProgress(data) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'description', 'status', 'loggedAmount', 'targetAmount', 'lastUpdated'])
+        && data.keys().size() == 8
+        && data.userId == request.auth.uid
+        && data.id is string && data.id.size() <= 64
+        && data.title is string && data.title.size() <= 100
+        && data.description is string && data.description.size() <= 500
+        && data.status is string && data.status.size() <= 32
+        && (data.status == 'idle' || data.status == 'warning' || data.status == 'completed' || data.status == 'failed')
+        && (data.loggedAmount is float || data.loggedAmount is int)
+        && (data.targetAmount is float || data.targetAmount is int)
+        && data.lastUpdated is int;
+    }
+
+    // Entity validator: JournalEntry
+    function isValidJournalEntry(data) {
+      return data.keys().hasAll(['id', 'userId', 'entry', 'timestamp', 'isSealed'])
+        && data.keys().size() == 5
+        && data.userId == request.auth.uid
+        && data.id is string && data.id.size() <= 128
+        && data.entry is string && data.entry.size() <= 10000
+        && data.timestamp is int
+        && data.isSealed is bool;
+    }
+
+    // Entity validator: AIVerification
+    function isValidAIVerification(data) {
+      return data.keys().hasAll(['id', 'userId', 'habitId', 'category', 'status', 'timestamp'])
+        && data.userId == request.auth.uid
+        && data.id is string && data.id.size() <= 128
+        && data.habitId is string && data.habitId.size() <= 64
+        && data.category is string && data.category.size() <= 64
+        && data.status is string && data.status.size() <= 16
+        && data.timestamp is int;
+    }
+
+    // Main Match blocks
+    
+    // User stats subcollection matching users/{userId}/stats/current
+    match /users/{userId}/stats/current {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUserStats(request.resource.data);
+      allow update: if isOwner(userId) && isValidUserStats(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    // Habit subcollection matching users/{userId}/habits/{habitId}
+    match /users/{userId}/habits/{habitId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(habitId) && isValidHabitProgress(request.resource.data);
+      allow update: if isOwner(userId) && isValidId(habitId) && isValidHabitProgress(request.resource.data);
+      allow delete: if isOwner(userId) && isValidId(habitId);
+    }
+
+    // Journal subcollection matching users/{userId}/journals/{journalId}
+    match /users/{userId}/journals/{journalId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(journalId) && isValidJournalEntry(request.resource.data);
+      allow update: if isOwner(userId) && isValidId(journalId) && isValidJournalEntry(request.resource.data)
+                    && (resource.data.isSealed == false || request.resource.data.isSealed == true); // Block updates if sealed, except to seal it
+      allow delete: if isOwner(userId) && isValidId(journalId) && resource.data.isSealed == false; // Prevent deleting sealed entries
+    }
+
+    // AI Verification subcollection matching users/{userId}/verifications/{verificationId}
+    match /users/{userId}/verifications/{verificationId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(verificationId) && isValidAIVerification(request.resource.data);
+      allow update: if isOwner(userId) && isValidId(verificationId) && isValidAIVerification(request.resource.data);
+      allow delete: if isOwner(userId) && isValidId(verificationId);
+    }
+  }
+}

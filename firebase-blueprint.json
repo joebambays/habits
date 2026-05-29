@@ -1,0 +1,84 @@
+{
+  "entities": {
+    "UserStats": {
+      "title": "UserStats",
+      "description": "Stores overall progress, level, gold, and health of a commander",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Owner user ID" },
+        "level": { "type": "integer", "description": "Current level" },
+        "gold": { "type": "integer", "description": "Current gold treasury" },
+        "xp": { "type": "integer", "description": "Current status experience points" },
+        "xpNeeded": { "type": "integer", "description": "XP limit for the current level" },
+        "health": { "type": "integer", "description": "HP hearts remaining (0-10)" },
+        "updatedAt": { "type": "integer", "description": "Last updated epoch timestamp" }
+      },
+      "required": ["uid", "level", "gold", "xp", "xpNeeded", "health", "updatedAt"]
+    },
+    "HabitProgress": {
+      "title": "HabitProgress",
+      "description": "Stores the progress and tracking configuration for individual habits",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "enum": ["sentry", "strategic", "tactical", "restoration"] },
+        "userId": { "type": "string", "description": "ID of the commander user" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["idle", "warning", "completed", "failed"] },
+        "loggedAmount": { "type": "number", "description": "Logged count/duration for current day" },
+        "targetAmount": { "type": "number", "description": "Target metric limit" },
+        "lastUpdated": { "type": "integer" }
+      },
+      "required": ["id", "userId", "title", "description", "status", "loggedAmount", "targetAmount", "lastUpdated"]
+    },
+    "JournalEntry": {
+      "title": "JournalEntry",
+      "description": "Reflections written by the commander for strategic clarity",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "entry": { "type": "string" },
+        "timestamp": { "type": "integer" },
+        "isSealed": { "type": "boolean" }
+      },
+      "required": ["id", "userId", "entry", "timestamp", "isSealed"]
+    },
+    "AIVerification": {
+      "title": "AIVerification",
+      "description": "Stores outcomes of AI based verifications for physically, mentally or academically logged habits",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "habitId": { "type": "string" },
+        "category": { "type": "string" },
+        "status": { "type": "string" },
+        "formScore": { "type": "integer" },
+        "emotionalTone": { "type": "string" },
+        "ocrTextScan": { "type": "string" },
+        "personalizedHygieneNote": { "type": "string" },
+        "timestamp": { "type": "integer" }
+      },
+      "required": ["id", "userId", "habitId", "category", "status", "timestamp"]
+    }
+  },
+  "firestore": {
+    "users/{userId}/stats/current": {
+      "schema": "UserStats",
+      "description": "Individual stats document for the current user profile"
+    },
+    "users/{userId}/habits/{habitId}": {
+      "schema": "HabitProgress",
+      "description": "The custom metrics and values logged for a specific habit"
+    },
+    "users/{userId}/journals/{journalId}": {
+      "schema": "JournalEntry",
+      "description": "Completed and signed journal entries for the strategic clarity habit"
+    },
+    "users/{userId}/verifications/{verificationId}": {
+      "schema": "AIVerification",
+      "description": "Logged outputs from background or foreground AI checks"
+    }
+  }
+}
